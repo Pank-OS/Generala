@@ -15,7 +15,7 @@
   let state = loadState();
 
   function defaultState() {
-    return { v: 2, lang: 'es', seq: 0, players: [], scores: {}, turnId: null, started: false, winnerShown: false };
+    return { v: 2, lang: 'es', seq: 0, players: [], scores: {}, turnId: null, started: false, winnerShown: false, muted: false };
   }
 
   function loadState() {
@@ -78,6 +78,11 @@
   }
 
   const categories = () => CATEGORIES[state.lang] || CATEGORIES.es;
+  // En el tablero se usan las abreviaturas cuando la pantalla es angosta.
+  const narrow = () => window.matchMedia('(max-width: 560px)').matches;
+  const boardCategories = () => narrow()
+    ? (CATEGORIES_SHORT[state.lang] || CATEGORIES_SHORT.es)
+    : categories();
   const colorNames = () => COLOR_NAMES[state.lang] || COLOR_NAMES.es;
 
   /* ---------- Colores de jugador ---------- */
@@ -216,7 +221,7 @@
         const btn = document.createElement('button');
         btn.className = 'btn-dark ' + (b.cls || '');
         btn.textContent = b.label;
-        if (b.color) btn.style.borderBottom = '4px solid ' + b.color;
+        if (b.bg) { btn.style.background = b.bg; btn.style.color = textOn(b.bg); }
         btn.onclick = () => closeModal(b.value);
         wrap.appendChild(btn);
       });
@@ -260,18 +265,27 @@
     inp.setAttribute('aria-label', t('player_name_hint') + ' ' + (idx + 1));
     inp.oninput = e => { player.name = e.target.value; save(); };
 
-    const sel = document.createElement('select');
-    sel.setAttribute('aria-label', t('select_color'));
-    Object.entries(colorNames()).forEach(([key, label]) => {
-      const opt = document.createElement('option');
-      opt.value = key;
-      opt.textContent = label;
-      sel.appendChild(opt);
-    });
-    sel.value = normalizeColor(player.color);
-    sel.onchange = e => { player.color = e.target.value; chip.style.background = hexOf(e.target.value); save(); };
+    // Botón que abre la paleta: se ve el color, no hay que leer un desplegable.
+    const btnColor = document.createElement('button');
+    btnColor.className = 'color-btn';
+    const paintBtn = key => {
+      btnColor.textContent = colorNames()[normalizeColor(key)];
+      btnColor.style.background = hexOf(key);
+      btnColor.style.color = textOn(hexOf(key));
+    };
+    paintBtn(player.color);
+    btnColor.onclick = async () => {
+      const chosen = await modal(t('select_color'), Object.keys(colorNames()).map(key => ({
+        label: colorNames()[key], value: key, bg: hexOf(key)
+      })).concat([{ label: t('cancel'), value: undefined, cls: 'btn-soft' }]));
+      if (!chosen) return;
+      player.color = chosen;
+      paintBtn(chosen);
+      chip.style.background = hexOf(chosen);
+      save();
+    };
 
-    row.append(chip, inp, sel);
+    row.append(chip, inp, btnColor);
     return row;
   }
 
@@ -319,7 +333,6 @@
   /* ---------- Tablero ---------- */
   function renderScoreBoard() {
     const grid = qs('#scoreGrid');
-    const cats = categories();
     recomputeDead();
     grid.innerHTML = '';
     grid.style.gridTemplateColumns = `minmax(96px, 1.4fr) repeat(${state.players.length}, minmax(64px, 1fr))`;
@@ -343,8 +356,7 @@
       grid.appendChild(cell);
     });
 
-    // La columna de categorías alterna dos tonos, como en el anotador de la familia.
-    cats.forEach((cat, ridx) => {
+    boardCategories().forEach((cat, ridx) => {
       const label = headerCell(cat, 'cat-head');
       label.classList.add(ridx % 2 === 0 ? 'row-odd' : 'row-even');
       grid.appendChild(label);
@@ -427,6 +439,47 @@
     }
   }
 
+  /* ---------- Sonido ---------- */
+  // Un solo AudioContext para toda la sesión. Los navegadores solo dejan
+  // arrancarlo dentro de un gesto del usuario, y un click lo es.
+  let audioCtx = null;
+
+  function audio() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+
+  function beep({ from, to, dur, type = 'sine', vol = 0.35, at = 0 }) {
+    const ctx = audio();
+    if (!ctx || state.muted) return;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type;
+    const t0 = ctx.currentTime + at;
+    osc.frequency.setValueAtTime(from, t0);
+    if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+
+  // Click de tecla: barrido de 800 a 150 Hz, igual que en el anotador de la familia.
+  const playClick = () => beep({ from: 800, to: 150, dur: 0.15 });
+  const playVictorySound = () =>
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+      beep({ from: f, to: f, dur: 0.45, type: 'triangle', vol: 0.25, at: i * 0.15 }));
+
+  // Cualquier botón de la app suena, incluidos los que se crean después.
+  document.addEventListener('click', e => {
+    if (e.target.closest('button')) playClick();
+  }, true);
+
   /* ---------- Festejo ---------- */
   function createConfetti(container) {
     const colors = ['#FFD700', '#FF6347', '#32CD32', '#1E90FF', '#BA55D3', '#FF4500', '#9370DB', '#20B2AA'];
@@ -443,27 +496,6 @@
       container.appendChild(c);
     }
     setTimeout(() => qsa('.confetti', container).forEach(c => c.remove()), 7000);
-  }
-
-  // Fanfarria corta con WebAudio: no hace falta ningún archivo de sonido.
-  function playVictorySound() {
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-        const osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = freq;
-        osc.connect(gain); gain.connect(ctx.destination);
-        const at = ctx.currentTime + i * 0.15;
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.25, at + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.45);
-        osc.start(at); osc.stop(at + 0.5);
-      });
-      setTimeout(() => ctx.close(), 1500);
-    } catch (e) { /* sin audio disponible: el festejo sigue igual */ }
   }
 
   function showWinnerAnimation() {
@@ -623,6 +655,11 @@
   };
 
   /* ---------- Arranque ---------- */
+  // Al girar el teléfono cambian los nombres de categoría (largos o abreviados).
+  window.matchMedia('(max-width: 560px)').addEventListener('change', () => {
+    if (qs('#score').classList.contains('active')) renderScoreBoard();
+  });
+
   state.players.forEach(p => { p.color = normalizeColor(p.color); });
   if (!currentPlayer() && state.players.length) state.turnId = state.players[0].id;
   applyLanguage();

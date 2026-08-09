@@ -35,10 +35,11 @@ h3{margin-bottom:16px;text-align:center;font-size:1.05rem}
 /* Botones con contorno y relieve: borde inferior grueso + sombras internas,
    como en el Anotador para toda la FAMILIA. */
 button{
-  cursor:pointer;padding:14px 20px;margin:4px;
+  cursor:pointer;padding:16px 22px;margin:5px;
   border:1px solid #3e2723;
   border-bottom:4px solid #2a1a15;
-  border-radius:10px;font-size:1rem;font-weight:700;
+  border-radius:12px;font-size:1.1rem;font-weight:700;
+  min-height:52px;
   touch-action:manipulation;
   transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
 }
@@ -78,21 +79,43 @@ button:active{
   width:18px;height:18px;flex:none;border-radius:50%;
   margin-right:8px;border:2px solid var(--ink);
 }
-.player-row input{flex:2;min-width:0;padding:10px;border-radius:8px;border:1px solid #ccc;margin-right:8px;font-size:1rem}
-.player-row select{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #ccc;font-size:1rem}
+.player-row input{flex:2;min-width:0;padding:13px;border-radius:8px;border:1px solid #ccc;margin-right:8px;font-size:1rem}
+.color-btn{
+  flex:1;min-width:0;margin:0;padding:13px 8px;font-size:.95rem;
+  border-radius:8px;min-height:auto;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-shadow:1px 1px 2px rgba(0,0,0,.35);
+}
 .row-buttons{display:flex}
+.row-buttons button{min-width:76px;font-size:1.5rem;padding:10px 18px}
 
 /* ---------- Tablero ---------- */
 /* El scroll horizontal vive acá: las columnas mantienen un ancho mínimo legible
    en vez de aplastarse cuando juegan muchos. */
-.score-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:12px}
+/* El tablero va dentro de un panel con marco, como en el anotador de la familia. */
+.score-scroll{
+  width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:14px;
+  padding:6px;border-radius:12px;
+  border:2px solid #3e2723;
+  background:rgba(62,39,35,.15);
+  box-shadow:0 4px 16px var(--shadow-2), inset 0 2px 6px rgba(0,0,0,.2);
+}
 .score-grid{display:grid;gap:2px;min-width:min-content}
 
 .cell{
-  padding:8px 6px;text-align:center;font-size:.9rem;
+  padding:10px 8px;text-align:center;font-size:1.05rem;
   display:flex;align-items:center;justify-content:center;
-  border-radius:4px;min-height:40px;
+  border-radius:4px;min-height:50px;min-width:60px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.15), 0 1px 3px var(--shadow-1);
+}
+
+/* El cartel del turno también en su propio panel. */
+#turnLabel{
+  width:100%;padding:12px;margin-bottom:14px;border-radius:12px;
+  background:linear-gradient(135deg,#fff9e6,var(--panel));
+  border:1px solid #3e2723;border-bottom:4px solid #2a1a15;
+  box-shadow:0 4px 12px var(--shadow-1);
+  font-size:clamp(1.15rem,4.5vw,1.5rem);
 }
 .head{font-weight:700;background:var(--panel)}
 /* Primera columna fija al hacer scroll, para no perder de vista la categoría. */
@@ -134,7 +157,8 @@ button:active{
 .player-head.is-turn{box-shadow:0 0 0 2px var(--gold), 0 0 12px var(--glow)}
 
 .score-btn{
-  font-weight:700;margin:0;padding:8px 6px;border-radius:4px;
+  font-weight:700;margin:0;padding:10px 8px;border-radius:4px;
+  font-size:1.05rem;min-height:50px;
   border:1px solid rgba(0,0,0,.35);
   border-bottom:3px solid rgba(0,0,0,.45);
   text-shadow:1px 1px 2px rgba(0,0,0,.4);
@@ -227,3 +251,16 @@ button:active{
 }
 .modal-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .modal-buttons button{margin:0}
+
+/* ---------- Ajustes por tamaño de pantalla ---------- */
+@media (max-width: 480px){
+  body{padding:12px}
+  button{padding:14px 16px;font-size:1rem;min-height:48px}
+  .cell{font-size:1rem;min-height:46px;min-width:54px;padding:8px 5px}
+  .score-btn{font-size:1rem;min-height:46px}
+}
+@media (min-width: 1200px){
+  button{padding:20px 26px;font-size:1.25rem}
+  .cell{font-size:1.2rem;min-height:58px;min-width:75px}
+  .score-btn{font-size:1.2rem;min-height:58px}
+}

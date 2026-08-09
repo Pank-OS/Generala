@@ -6,7 +6,9 @@
     <meta name="theme-color" content="#654321">
     <meta name="description" content="Anotador de Generala offline: puntajes, turnos y ganador.">
     <title>Anotador – Generala “Pank.OS”</title>
-    <link rel="stylesheet" href="style.css">
+    <!-- El ?v= se sube al cambiar los archivos: obliga al navegador a bajarlos
+         de nuevo en vez de servir la copia vieja de su caché. -->
+    <link rel="stylesheet" href="style.css?v=3">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon-192.png">
     <!-- iOS ignora el display del manifest en versiones viejas: sin estas etiquetas,
@@ -19,8 +21,8 @@
 </head>
 <body>
     <div id="app"></div>
-    <script src="translations.js"></script>
-    <script src="app.js"></script>
+    <script src="translations.js?v=3"></script>
+    <script src="app.js?v=3"></script>
     <script>
       // Registro del service worker: sin esto la app nunca funcionaba sin conexión.
       if ('serviceWorker' in navigator) {

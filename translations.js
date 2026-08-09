@@ -114,6 +114,13 @@ const CATEGORIES = {
   "en": ["1", "2", "3", "4", "5", "6", "Straight", "Full House", "Poker", "Generala", "Double Generala"]
 };
 
+/* Abreviaturas para pantallas angostas, como las usa el Anotador para toda
+   la FAMILIA: en un celular los nombres largos comen el ancho del tablero. */
+const CATEGORIES_SHORT = {
+  "es": ["1", "2", "3", "4", "5", "6", "ESC.", "FULL.", "POK.", "GEN.", "GEN2"],
+  "en": ["1", "2", "3", "4", "5", "6", "STR.", "FULL.", "POK.", "GEN.", "GEN2"]
+};
+
 /* Puntajes válidos por categoría.
    Los índices 0-5 (números 1 a 6) se calculan: valor del dado × cantidad (1 a 5).
    Las figuras tienen puntaje armado y servido. */

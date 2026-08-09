@@ -1,12 +1,12 @@
 /* Cachea la app para que funcione sin conexión.
-   Al cambiar los archivos, subir CACHE_VERSION para forzar la actualización. */
-const CACHE_VERSION = 'generala-v1';
+   Al cambiar los archivos, subir CACHE_VERSION (y el ?v= del index.html). */
+const CACHE_VERSION = 'generala-v3';
 const ASSETS = [
   '.',
   'index.html',
-  'style.css',
-  'app.js',
-  'translations.js',
+  'style.css?v=3',
+  'app.js?v=3',
+  'translations.js?v=3',
   'manifest.json',
   'icon-192.png',
   'icon-512.png'
@@ -33,31 +33,17 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
-  // Navegación: red primero para tomar la versión nueva, con la copia cacheada de respaldo.
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then(c => c.put(request, copy));
-          return res;
-        })
-        .catch(() => caches.match(request).then(r => r || caches.match('index.html')))
-    );
-    return;
-  }
-
-  // Estáticos: cache primero, y se refresca en segundo plano para la próxima visita.
+  // Red primero para todo, con la copia cacheada como respaldo.
+  // Antes los estáticos se servían desde la caché primero, y eso hacía que un
+  // cambio en app.js o style.css recién se viera en la segunda visita.
   event.respondWith(
-    caches.match(request).then(cached => {
-      const network = fetch(request)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then(c => c.put(request, copy));
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(request)
+      .then(res => {
+        const copy = res.clone();
+        caches.open(CACHE_VERSION).then(c => c.put(request, copy));
+        return res;
+      })
+      .catch(() => caches.match(request)
+        .then(r => r || (request.mode === 'navigate' ? caches.match('index.html') : undefined)))
   );
 });
