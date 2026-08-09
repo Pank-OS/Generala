@@ -1,12 +1,12 @@
 /* Cachea la app para que funcione sin conexión.
    Al cambiar los archivos, subir CACHE_VERSION (y el ?v= del index.html). */
-const CACHE_VERSION = 'generala-v4';
+const CACHE_VERSION = 'generala-v5';
 const ASSETS = [
   '.',
   'index.html',
-  'style.css?v=4',
-  'app.js?v=4',
-  'translations.js?v=4',
+  'style.css?v=5',
+  'app.js?v=5',
+  'translations.js?v=5',
   'manifest.json',
   'icon-192.png',
   'icon-512.png'

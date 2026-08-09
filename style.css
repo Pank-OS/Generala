@@ -276,7 +276,7 @@ input::placeholder{color:rgba(62,39,35,.5);font-style:italic}
 .color-chip{display:none}
 .player-row input{flex:1;min-width:0}
 .color-btn{
-  width:45%;
+  width:50%;
   flex:none;
   font-size:1rem;
   padding:10px;
@@ -698,8 +698,10 @@ input::placeholder{color:rgba(62,39,35,.5);font-style:italic}
 @media (max-width: 768px){
   body{font-size:.9rem}
   #welcomeLabel{font-size:1.8rem}
-  .player-row{flex-direction:column}
-  .player-row input,.player-row .color-btn{width:100%}
+  /* Nombre y color a la mitad cada uno, en la misma fila: en el celular
+     entran el doble de jugadores sin tener que scrollear. */
+  .player-row input{padding:11px;font-size:1rem}
+  .player-row .color-btn{padding:11px 6px;font-size:.95rem}
   .cell{padding:3px;font-size:.95rem;min-width:60px;min-height:45px}
   .score-btn{padding:3px;font-size:.95rem}
   #turnLabel{font-size:1.4rem;margin-bottom:12px}
