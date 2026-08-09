@@ -335,7 +335,10 @@
     const grid = qs('#scoreGrid');
     recomputeDead();
     grid.innerHTML = '';
-    grid.style.gridTemplateColumns = `minmax(96px, 1.4fr) repeat(${state.players.length}, minmax(64px, 1fr))`;
+    // Mismas proporciones que el anotador de la familia: la columna de
+    // categorías vale 1.2 y cada jugador 1. El min-width de .cell evita que
+    // se aplasten cuando juegan muchos, y el resto lo resuelve el scroll.
+    grid.style.gridTemplateColumns = `1.2fr repeat(${state.players.length}, 1fr)`;
 
     grid.appendChild(headerCell(t('category_header'), 'corner'));
     // 👑 al que va puntero (o a los punteros, si empatan), ignorando a los eliminados.
@@ -358,7 +361,9 @@
 
     boardCategories().forEach((cat, ridx) => {
       const label = headerCell(cat, 'cat-head');
-      label.classList.add(ridx % 2 === 0 ? 'row-odd' : 'row-even');
+      // La fila de nombres ya ocupa el lugar impar: las categorías arrancan
+      // en blanco para que el plateado/blanco quede igual que en la familia.
+      label.classList.add(ridx % 2 === 0 ? 'row-even' : 'row-odd');
       grid.appendChild(label);
       state.players.forEach(p => grid.appendChild(scoreCell(p, ridx)));
     });
@@ -524,7 +529,7 @@
 
     const table = document.createElement('div');
     table.className = 'summary-grid';
-    table.style.gridTemplateColumns = `minmax(80px,1.2fr) repeat(${state.players.length}, minmax(48px,1fr))`;
+    table.style.gridTemplateColumns = `1.2fr repeat(${state.players.length}, 1fr)`;
     const push = (text, cls, player, isWinner) => {
       const cell = document.createElement('div');
       cell.className = 'summary-cell ' + (cls || '');
