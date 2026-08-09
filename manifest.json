@@ -1,20 +1,33 @@
 {
+  "id": "./",
   "short_name": "Generala",
   "name": "Anotador Generala Pank.OS",
+  "description": "Anotador de Generala offline: puntajes, turnos y ganador.",
   "start_url": ".",
+  "scope": ".",
   "display": "standalone",
+  "orientation": "portrait",
+  "lang": "es",
   "background_color": "#d2b48c",
   "theme_color": "#654321",
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

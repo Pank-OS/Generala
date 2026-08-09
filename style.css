@@ -1,15 +1,94 @@
 /* Basic reset */
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui, sans-serif}
-body{background:#d2b48c;color:#3e2723;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:20px}
+
+:root{
+  --bg:#d2b48c;
+  --ink:#3e2723;
+  --dark:#654321;
+  --gold:#ffd700;
+  --line:rgba(62,39,35,.25);
+  --panel:#e6d3b3;
+}
+
+body{
+  background:var(--bg);color:var(--ink);
+  display:flex;justify-content:center;align-items:center;
+  min-height:100vh;padding:20px;
+  -webkit-text-size-adjust:100%;
+}
 #app{width:100%;max-width:800px}
-h1,h2{margin-bottom:20px;text-align:center}
-button{cursor:pointer;border:none;padding:14px 20px;margin:4px;border-radius:8px;font-size:1rem;font-weight:600}
-.btn-dark{background:#654321;color:#ffd700}
-.screen{display:none;flex-direction:column;align-items:center}
-.active{display:flex}
-.player-row{display:flex;width:100%;margin-bottom:8px}
-.player-row input{flex:2;padding:10px;border-radius:8px;border:1px solid #ccc;margin-right:8px}
-.player-row select{flex:1;padding:10px;border-radius:8px;border:1px solid #ccc}
-.grid{display:grid;gap:4px;width:100%}
-.score-btn{padding:6px;font-size:.9rem;border-radius:4px;border:none}
-.total-cell{font-weight:700}
+h1,h2{margin-bottom:20px;text-align:center;font-size:clamp(1.1rem,4vw,1.6rem)}
+h3{margin-bottom:16px;text-align:center;font-size:1.05rem}
+
+button{
+  cursor:pointer;border:none;padding:14px 20px;margin:4px;
+  border-radius:8px;font-size:1rem;font-weight:600;
+  touch-action:manipulation;
+}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.btn-dark{background:var(--dark);color:var(--gold)}
+.btn-dark:active{transform:translateY(1px)}
+.btn-soft{background:var(--panel);color:var(--ink)}
+
+.screen{display:none;flex-direction:column;align-items:center;width:100%}
+.screen.active{display:flex}
+
+.lang-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;width:100%}
+.lang-grid button{margin:0}
+
+/* ---------- Jugadores ---------- */
+.players-wrap{width:100%;margin:10px 0}
+.player-row{display:flex;align-items:center;width:100%;margin-bottom:8px}
+.color-chip{
+  width:18px;height:18px;flex:none;border-radius:50%;
+  margin-right:8px;border:2px solid var(--ink);
+}
+.player-row input{flex:2;min-width:0;padding:10px;border-radius:8px;border:1px solid #ccc;margin-right:8px;font-size:1rem}
+.player-row select{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #ccc;font-size:1rem}
+.row-buttons{display:flex}
+
+/* ---------- Tablero ---------- */
+/* El scroll horizontal vive acá: las columnas mantienen un ancho mínimo legible
+   en vez de aplastarse cuando juegan muchos. */
+.score-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:12px}
+.score-grid{display:grid;gap:2px;min-width:min-content}
+
+.cell{
+  padding:8px 6px;text-align:center;font-size:.9rem;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:4px;min-height:40px;
+}
+.head{font-weight:700;background:var(--panel)}
+/* Primera columna fija al hacer scroll, para no perder de vista la categoría. */
+.corner,.cat-head{position:sticky;left:0;z-index:1}
+.cat-head{justify-content:flex-start;text-align:left;padding-left:10px}
+.player-head{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:24px}
+.player-head.is-turn{box-shadow:inset 0 0 0 2px var(--ink)}
+
+.score-btn{background:#fff8ec;color:var(--ink);font-weight:600;margin:0;padding:8px 6px;border-radius:4px}
+.score-btn.is-empty{color:rgba(62,39,35,.35);background:rgba(255,248,236,.55)}
+.score-btn.is-scratched{color:#a33;background:rgba(255,248,236,.55)}
+
+.total-head{background:var(--dark);color:var(--gold)}
+.total-cell{font-weight:700;background:var(--dark);color:var(--gold)}
+
+.winner-banner{
+  width:100%;padding:12px;margin-bottom:12px;border-radius:8px;
+  background:var(--gold);color:var(--ink);
+  font-weight:700;text-align:center;
+}
+
+/* ---------- Modal ---------- */
+.modal{
+  position:fixed;inset:0;z-index:10;
+  background:rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.modal[hidden]{display:none}
+.modal-box{
+  background:var(--bg);border-radius:12px;padding:20px;
+  width:100%;max-width:420px;max-height:90vh;overflow-y:auto;
+  box-shadow:0 10px 40px rgba(0,0,0,.35);
+}
+.modal-buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.modal-buttons button{margin:0}
