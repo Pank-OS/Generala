@@ -31,7 +31,11 @@ const TRANSLATIONS = {
     "winner_msg": "¡{name} ganó con {score} puntos!",
     "tie_msg": "¡Empate entre {names} con {score} puntos!",
     "made": "Armada",
-    "served": "Servida"
+    "served": "Servida",
+    "congrats": "¡Felicitaciones al campeón!",
+    "congrats_tie": "¡Felicitaciones a los campeones!",
+    "eliminated": "Ya no puede alcanzar al líder",
+    "close": "Cerrar"
   },
   "en": {
     "home_welcome": "WELCOME TO THE GENERALA SCOREKEEPER",
@@ -65,13 +69,44 @@ const TRANSLATIONS = {
     "winner_msg": "{name} won with {score} points!",
     "tie_msg": "Tie between {names} with {score} points!",
     "made": "Made",
-    "served": "Served"
+    "served": "Served",
+    "congrats": "Congratulations to the champion!",
+    "congrats_tie": "Congratulations to the champions!",
+    "eliminated": "Can no longer catch the leader",
+    "close": "Close"
   }
 };
 
+/* Paleta de jugadores, tomada del Anotador para toda la FAMILIA:
+   tonos apagados que funcionan como fondo de columna sin cansar la vista. */
+const PLAYER_COLORS = {
+  "navy":     "#2C3E50",
+  "forest":   "#274E13",
+  "burgundy": "#6A0D0D",
+  "olive":    "#556B2F",
+  "charcoal": "#36454F",
+  "teal":     "#008080",
+  "rust":     "#B7410E",
+  "slate":    "#4A5568",
+  "taupe":    "#8B7862",
+  "moss":     "#4A5D23",
+  "plum":     "#4A235A",
+  "khaki":    "#6B5D3C",
+  "sepia":    "#5C4033",
+  "indigo":   "#3F3D75"
+};
+
+/* Equivalencias para las partidas guardadas con la paleta anterior. */
+const LEGACY_COLORS = {
+  "red": "burgundy", "blue": "navy", "green": "forest", "orange": "rust",
+  "purple": "plum", "brown": "sepia", "magenta": "plum", "cyan": "teal",
+  "yellow": "khaki", "deeppink": "burgundy", "gold": "khaki",
+  "turquoise": "teal", "silver": "slate", "black": "charcoal"
+};
+
 const COLOR_NAMES = {
-  "es": {"red": "Rojo", "blue": "Azul", "green": "Verde", "orange": "Naranja", "purple": "Púrpura", "brown": "Marrón", "magenta": "Magenta", "cyan": "Cian", "yellow": "Amarillo", "deeppink": "Rosa", "gold": "Dorado", "turquoise": "Turquesa", "silver": "Plateado", "black": "Negro"},
-  "en": {"red": "Red", "blue": "Blue", "green": "Green", "orange": "Orange", "purple": "Purple", "brown": "Brown", "magenta": "Magenta", "cyan": "Cyan", "yellow": "Yellow", "deeppink": "Deep Pink", "gold": "Gold", "turquoise": "Turquoise", "silver": "Silver", "black": "Black"}
+  "es": {"navy": "Azul Marino", "forest": "Verde Bosque", "burgundy": "Borgoña", "olive": "Oliva", "charcoal": "Carbón", "teal": "Verde Azulado", "rust": "Óxido", "slate": "Pizarra", "taupe": "Taupe", "moss": "Musgo", "plum": "Ciruela", "khaki": "Caqui", "sepia": "Sepia", "indigo": "Índigo"},
+  "en": {"navy": "Navy", "forest": "Forest", "burgundy": "Burgundy", "olive": "Olive", "charcoal": "Charcoal", "teal": "Teal", "rust": "Rust", "slate": "Slate", "taupe": "Taupe", "moss": "Moss", "plum": "Plum", "khaki": "Khaki", "sepia": "Sepia", "indigo": "Indigo"}
 };
 
 const CATEGORIES = {
@@ -86,6 +121,6 @@ const FIGURE_SCORES = {
   6:  [{score: 20,  label: "made"},  {score: 25,  label: "served"}],
   7:  [{score: 30,  label: "made"},  {score: 35,  label: "served"}],
   8:  [{score: 40,  label: "made"},  {score: 45,  label: "served"}],
-  9:  [{score: 50,  label: "made"},  {score: 60,  label: "served"}],
+  9:  [{score: 50,  label: "made"}],
   10: [{score: 100, label: "made"}]
 };

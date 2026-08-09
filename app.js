@@ -15,7 +15,7 @@
   let state = loadState();
 
   function defaultState() {
-    return { v: 2, lang: 'es', seq: 0, players: [], scores: {}, turnId: null, started: false };
+    return { v: 2, lang: 'es', seq: 0, players: [], scores: {}, turnId: null, started: false, winnerShown: false };
   }
 
   function loadState() {
@@ -79,6 +79,17 @@
 
   const categories = () => CATEGORIES[state.lang] || CATEGORIES.es;
   const colorNames = () => COLOR_NAMES[state.lang] || COLOR_NAMES.es;
+
+  /* ---------- Colores de jugador ---------- */
+  const normalizeColor = key =>
+    PLAYER_COLORS[key] ? key : (LEGACY_COLORS[key] || 'navy');
+  const hexOf = key => PLAYER_COLORS[normalizeColor(key)];
+
+  // Texto blanco o negro según el brillo del fondo, para que siempre se lea.
+  function textOn(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16));
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1a1a1a' : '#ffffff';
+  }
   const playerName = (p, i) => p.name.trim() || t('player_default', { n: (i != null ? i : state.players.indexOf(p)) + 1 });
 
   /* ---------- Puntajes válidos ---------- */
@@ -107,9 +118,34 @@
   const totalOf = playerId => Object.values(state.scores[playerId] || {})
     .reduce((sum, v) => sum + (typeof v === 'number' ? v : 0), 0);
 
-  // La partida termina cuando todos completaron las 11 categorías (anotadas o tachadas).
+  const isFull = playerId => categories().every((_c, i) => scoreOf(playerId, i) !== undefined);
+
+  // La partida termina cuando todos los que siguen en carrera completaron las 11 categorías.
   const isComplete = () => state.players.length > 0 &&
-    state.players.every(p => categories().every((_c, i) => scoreOf(p.id, i) !== undefined));
+    state.players.filter(p => !dead.has(p.id)).every(p => isFull(p.id));
+
+  /* ---------- Auto-eliminación ---------- */
+  // Máximo que se puede sacar en cada categoría: sirve para saber si un jugador
+  // ya no llega al líder ni sacando lo mejor posible en todo lo que le queda.
+  const maxPoints = catIdx => Math.max(...validScores(catIdx).map(o => o.score));
+
+  const maxRemaining = playerId => categories()
+    .reduce((sum, _c, i) => sum + (scoreOf(playerId, i) === undefined ? maxPoints(i) : 0), 0);
+
+  let dead = new Set();
+
+  // Queda eliminado quien, aun sacando el máximo en todo lo que le falta,
+  // no alcanza al puntaje que ya tiene el líder.
+  function recomputeDead() {
+    dead = new Set();
+    if (!state.started) return;
+    const best = Math.max(...state.players.map(p => totalOf(p.id)));
+    state.players.forEach(p => {
+      if (totalOf(p.id) + maxRemaining(p.id) < best) dead.add(p.id);
+    });
+  }
+
+  const alive = () => state.players.filter(p => !dead.has(p.id));
 
   /* ---------- Pantallas ---------- */
   qs('#app').innerHTML = `
@@ -215,7 +251,7 @@
 
     const chip = document.createElement('span');
     chip.className = 'color-chip';
-    chip.style.background = player.color;
+    chip.style.background = hexOf(player.color);
 
     const inp = document.createElement('input');
     inp.placeholder = t('player_name_hint');
@@ -232,8 +268,8 @@
       opt.textContent = label;
       sel.appendChild(opt);
     });
-    sel.value = player.color;
-    sel.onchange = e => { player.color = e.target.value; chip.style.background = e.target.value; save(); };
+    sel.value = normalizeColor(player.color);
+    sel.onchange = e => { player.color = e.target.value; chip.style.background = hexOf(e.target.value); save(); };
 
     row.append(chip, inp, sel);
     return row;
@@ -271,7 +307,12 @@
   function advanceTurn(fromRemoved) {
     if (state.players.length === 0) { state.turnId = null; return; }
     if (fromRemoved || !currentPlayer()) { state.turnId = state.players[0].id; return; }
-    const idx = state.players.findIndex(p => p.id === state.turnId);
+    // Saltea a los eliminados y a los que ya completaron su planilla.
+    let idx = state.players.findIndex(p => p.id === state.turnId);
+    for (let i = 1; i <= state.players.length; i++) {
+      const next = state.players[(idx + i) % state.players.length];
+      if (!dead.has(next.id) && !isFull(next.id)) { state.turnId = next.id; return; }
+    }
     state.turnId = state.players[(idx + 1) % state.players.length].id;
   }
 
@@ -279,19 +320,34 @@
   function renderScoreBoard() {
     const grid = qs('#scoreGrid');
     const cats = categories();
+    recomputeDead();
     grid.innerHTML = '';
     grid.style.gridTemplateColumns = `minmax(96px, 1.4fr) repeat(${state.players.length}, minmax(64px, 1fr))`;
 
     grid.appendChild(headerCell(t('category_header'), 'corner'));
+    // 👑 al que va puntero (o a los punteros, si empatan), ignorando a los eliminados.
+    const best = Math.max(0, ...alive().map(p => totalOf(p.id)));
     state.players.forEach((p, i) => {
       const cell = headerCell(playerName(p, i), 'player-head');
-      cell.style.borderBottom = '4px solid ' + p.color;
+      paint(cell, p);
       if (p.id === state.turnId) cell.classList.add('is-turn');
+      if (dead.has(p.id)) {
+        cell.classList.add('is-dead');
+        cell.title = t('eliminated');
+      } else if (best > 0 && totalOf(p.id) === best) {
+        const crown = document.createElement('span');
+        crown.className = 'leader-crown';
+        crown.textContent = '👑';
+        cell.appendChild(crown);
+      }
       grid.appendChild(cell);
     });
 
+    // La columna de categorías alterna dos tonos, como en el anotador de la familia.
     cats.forEach((cat, ridx) => {
-      grid.appendChild(headerCell(cat, 'cat-head'));
+      const label = headerCell(cat, 'cat-head');
+      label.classList.add(ridx % 2 === 0 ? 'row-odd' : 'row-even');
+      grid.appendChild(label);
       state.players.forEach(p => grid.appendChild(scoreCell(p, ridx)));
     });
 
@@ -300,10 +356,19 @@
       const cell = document.createElement('div');
       cell.className = 'cell total-cell';
       cell.textContent = totalOf(p.id);
+      paint(cell, p);
+      if (dead.has(p.id)) cell.classList.add('is-dead');
       grid.appendChild(cell);
     });
 
     renderTurnLabel();
+  }
+
+  // Pinta una celda con el color del jugador y el texto que mejor contraste.
+  function paint(el, player) {
+    const hex = hexOf(player.color);
+    el.style.background = hex;
+    el.style.color = textOn(hex);
   }
 
   function headerCell(text, cls) {
@@ -317,30 +382,42 @@
     const value = scoreOf(player.id, catIdx);
     const btn = document.createElement('button');
     btn.className = 'cell score-btn';
+    paint(btn, player);
     if (value === undefined) {
       btn.textContent = '·';
-      btn.classList.add('is-empty');
+      btn.classList.add('is-empty');   // el mismo color, atenuado
     } else if (value === 'X') {
       btn.textContent = '✕';
       btn.classList.add('is-scratched');
     } else {
       btn.textContent = value;
     }
+    if (dead.has(player.id)) btn.classList.add('is-dead');
     btn.setAttribute('aria-label', `${playerName(player)} — ${categories()[catIdx]}`);
     btn.onclick = () => onScoreClick(player, catIdx);
     return btn;
+  }
+
+  // Hay ganador cuando los que siguen en carrera completaron su planilla,
+  // o cuando la auto-eliminación dejó a uno solo en pie.
+  const gameOver = () => state.started && state.players.length >= MIN_PLAYERS &&
+    (isComplete() || alive().length === 1);
+
+  function winners() {
+    const pool = alive().length ? alive() : state.players;
+    const best = Math.max(...pool.map(p => totalOf(p.id)));
+    return { list: pool.filter(p => totalOf(p.id) === best), score: best };
   }
 
   function renderTurnLabel() {
     const label = qs('#turnLabel');
     const banner = qs('#winnerBanner');
 
-    if (isComplete()) {
-      const best = Math.max(...state.players.map(p => totalOf(p.id)));
-      const winners = state.players.filter(p => totalOf(p.id) === best);
-      banner.textContent = winners.length === 1
-        ? t('winner_msg', { name: playerName(winners[0]), score: best })
-        : t('tie_msg', { names: winners.map(p => playerName(p)).join(', '), score: best });
+    if (gameOver()) {
+      const { list, score } = winners();
+      banner.textContent = list.length === 1
+        ? t('winner_msg', { name: playerName(list[0]), score })
+        : t('tie_msg', { names: list.map(p => playerName(p)).join(', '), score });
       banner.hidden = false;
       label.textContent = t('end_game');
     } else {
@@ -348,6 +425,113 @@
       const p = currentPlayer();
       label.textContent = `${t('turn_of')} ${p ? playerName(p) : ''}`.trim();
     }
+  }
+
+  /* ---------- Festejo ---------- */
+  function createConfetti(container) {
+    const colors = ['#FFD700', '#FF6347', '#32CD32', '#1E90FF', '#BA55D3', '#FF4500', '#9370DB', '#20B2AA'];
+    const count = window.innerWidth < 480 ? 50 : 100;
+    for (let i = 0; i < count; i++) {
+      const c = document.createElement('div');
+      const size = Math.random() * 10 + 5;
+      c.className = 'confetti';
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.left = Math.random() * 100 + '%';
+      c.style.width = c.style.height = size + 'px';
+      c.style.opacity = Math.random() * 0.8 + 0.2;
+      c.style.animation = `confettiFall ${Math.random() * 3 + 2}s ${Math.random() * 2}s linear forwards`;
+      container.appendChild(c);
+    }
+    setTimeout(() => qsa('.confetti', container).forEach(c => c.remove()), 7000);
+  }
+
+  // Fanfarria corta con WebAudio: no hace falta ningún archivo de sonido.
+  function playVictorySound() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        osc.connect(gain); gain.connect(ctx.destination);
+        const at = ctx.currentTime + i * 0.15;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.25, at + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.45);
+        osc.start(at); osc.stop(at + 0.5);
+      });
+      setTimeout(() => ctx.close(), 1500);
+    } catch (e) { /* sin audio disponible: el festejo sigue igual */ }
+  }
+
+  function showWinnerAnimation() {
+    const { list, score } = winners();
+    const isTie = list.length > 1;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'winnerOverlay';
+
+    const title = document.createElement('h1');
+    title.className = 'winner-title';
+    title.textContent = isTie
+      ? t('tie_msg', { names: list.map(p => playerName(p)).join(', '), score })
+      : t('winner_msg', { name: playerName(list[0]), score });
+
+    const msg = document.createElement('div');
+    msg.className = 'winner-message';
+    msg.textContent = isTie ? t('congrats_tie') : t('congrats');
+
+    // Resumen de toda la partida, con las celdas del ganador marcadas en oro.
+    const summary = document.createElement('div');
+    summary.className = 'winner-summary';
+    const heading = document.createElement('h3');
+    heading.textContent = t('end_game');
+    summary.appendChild(heading);
+
+    const table = document.createElement('div');
+    table.className = 'summary-grid';
+    table.style.gridTemplateColumns = `minmax(80px,1.2fr) repeat(${state.players.length}, minmax(48px,1fr))`;
+    const push = (text, cls, player, isWinner) => {
+      const cell = document.createElement('div');
+      cell.className = 'summary-cell ' + (cls || '');
+      cell.textContent = text;
+      if (player) paint(cell, player);
+      if (isWinner) cell.classList.add('is-winner');
+      table.appendChild(cell);
+    };
+
+    push(t('category_header'), 'summary-header');
+    state.players.forEach((p, i) => push(playerName(p, i), 'summary-header', p, list.includes(p)));
+    categories().forEach((cat, ridx) => {
+      push(cat, 'summary-header');
+      state.players.forEach(p => {
+        const v = scoreOf(p.id, ridx);
+        push(v === undefined ? '·' : (v === 'X' ? '✕' : v), '', p, list.includes(p));
+      });
+    });
+    push(t('total'), 'summary-header');
+    state.players.forEach(p => push(totalOf(p.id), 'summary-total', p, list.includes(p)));
+    summary.appendChild(table);
+
+    const close = document.createElement('button');
+    close.className = 'btn-dark';
+    close.textContent = t('close');
+    close.onclick = () => overlay.remove();
+
+    overlay.append(title, msg, summary, close);
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('is-visible'));
+    createConfetti(overlay);
+    playVictorySound();
+  }
+
+  function maybeCelebrate() {
+    if (!gameOver() || state.winnerShown) return;
+    state.winnerShown = true;
+    save();
+    showWinnerAnimation();
   }
 
   /* ---------- Anotar ---------- */
@@ -383,6 +567,7 @@
     if (wasEmpty && chosen !== '__clear__' && current && player.id === current.id) advanceTurn();
     save();
     renderScoreBoard();
+    maybeCelebrate();
   }
 
   /* ---------- Idioma ---------- */
@@ -426,6 +611,7 @@
     if (state.started && !await confirmBox(t('confirm_new_game'))) return;
     state.scores = {};
     state.started = false;
+    state.winnerShown = false;
     state.turnId = state.players[0] ? state.players[0].id : null;
     save();
     goto('score');
@@ -437,6 +623,7 @@
   };
 
   /* ---------- Arranque ---------- */
+  state.players.forEach(p => { p.color = normalizeColor(p.color); });
   if (!currentPlayer() && state.players.length) state.turnId = state.players[0].id;
   applyLanguage();
   goto('home');

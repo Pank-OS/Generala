@@ -9,6 +9,12 @@
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon-192.png">
+    <!-- iOS ignora el display del manifest en versiones viejas: sin estas etiquetas,
+         "Agregar a inicio" abre con la barra de Safari en vez de a pantalla completa. -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Generala">
     <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>

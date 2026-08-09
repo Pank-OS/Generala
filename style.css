@@ -8,27 +8,62 @@
   --gold:#ffd700;
   --line:rgba(62,39,35,.25);
   --panel:#e6d3b3;
+  --dark-light:#7a5230;   /* marrón claro para el gradiente de los botones */
+  --gold-old:#d4af37;
+  --row1:#c0c0c0;         /* filas alternadas de la columna de categorías */
+  --row2:#ffffff;
+  --shadow-1:rgba(0,0,0,.15);
+  --shadow-2:rgba(0,0,0,.3);
+  --glow:rgba(255,215,0,.7);
 }
 
 body{
-  background:var(--bg);color:var(--ink);
+  /* Degradado de madera en lugar del tostado plano. */
+  background:linear-gradient(135deg, var(--bg), #b89c7a) fixed;
+  color:var(--ink);
   display:flex;justify-content:center;align-items:center;
-  min-height:100vh;padding:20px;
+  min-height:100vh;
+  /* Respeta el notch y la barra de gestos del iPhone en modo app. */
+  padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+          calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
   -webkit-text-size-adjust:100%;
 }
 #app{width:100%;max-width:800px}
 h1,h2{margin-bottom:20px;text-align:center;font-size:clamp(1.1rem,4vw,1.6rem)}
 h3{margin-bottom:16px;text-align:center;font-size:1.05rem}
 
+/* Botones con contorno y relieve: borde inferior grueso + sombras internas,
+   como en el Anotador para toda la FAMILIA. */
 button{
-  cursor:pointer;border:none;padding:14px 20px;margin:4px;
-  border-radius:8px;font-size:1rem;font-weight:600;
+  cursor:pointer;padding:14px 20px;margin:4px;
+  border:1px solid #3e2723;
+  border-bottom:4px solid #2a1a15;
+  border-radius:10px;font-size:1rem;font-weight:700;
   touch-action:manipulation;
+  transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
 }
-button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.btn-dark{background:var(--dark);color:var(--gold)}
-.btn-dark:active{transform:translateY(1px)}
-.btn-soft{background:var(--panel);color:var(--ink)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+.btn-dark{
+  background:linear-gradient(145deg, var(--dark-light), var(--dark));
+  color:var(--gold);
+  text-shadow:1px 1px 2px rgba(0,0,0,.6), 0 0 10px var(--glow);
+  box-shadow:
+    0 4px 12px var(--shadow-2),
+    inset 0 -2px 10px rgba(0,0,0,.2),
+    inset 0 2px 5px rgba(255,255,255,.12);
+}
+.btn-soft{
+  background:linear-gradient(145deg, #fff9e6, var(--panel));
+  color:var(--ink);
+  box-shadow:0 3px 10px var(--shadow-1), inset 0 2px 5px rgba(255,255,255,.5);
+}
+/* Al apretar, el botón se hunde: el borde grueso se achica y baja. */
+button:active{
+  transform:translateY(2px);
+  border-bottom-width:2px;
+  box-shadow:0 1px 4px var(--shadow-1), inset 0 2px 8px rgba(0,0,0,.25);
+}
 
 .screen{display:none;flex-direction:column;align-items:center;width:100%}
 .screen.active{display:flex}
@@ -57,25 +92,125 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   padding:8px 6px;text-align:center;font-size:.9rem;
   display:flex;align-items:center;justify-content:center;
   border-radius:4px;min-height:40px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15), 0 1px 3px var(--shadow-1);
 }
 .head{font-weight:700;background:var(--panel)}
 /* Primera columna fija al hacer scroll, para no perder de vista la categoría. */
 .corner,.cat-head{position:sticky;left:0;z-index:1}
-.cat-head{justify-content:flex-start;text-align:left;padding-left:10px}
-.player-head{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:24px}
-.player-head.is-turn{box-shadow:inset 0 0 0 2px var(--ink)}
+.corner{background:linear-gradient(145deg, var(--dark-light), var(--dark));color:var(--gold)}
+/* Columna de categorías: mismo degradado de madera y filete dorado entre filas
+   que en el anotador de la familia. */
+.cat-head{
+  justify-content:flex-start;text-align:left;padding-left:10px;color:var(--ink);
+  background:linear-gradient(135deg, var(--bg), #b89c7a);
+  border-top:1px solid var(--gold-old);
+  border-right:3px solid var(--ink);
+  box-shadow:6px 0 18px rgba(0,0,0,.35);
+}
 
-.score-btn{background:#fff8ec;color:var(--ink);font-weight:600;margin:0;padding:8px 6px;border-radius:4px}
-.score-btn.is-empty{color:rgba(62,39,35,.35);background:rgba(255,248,236,.55)}
-.score-btn.is-scratched{color:#a33;background:rgba(255,248,236,.55)}
+.player-head{
+  white-space:nowrap;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  min-height:56px;line-height:22px;
+  text-shadow:1px 1px 2px rgba(0,0,0,.45);
+}
+/* 👑 sobre el líder. order:-1 la deja arriba del nombre. */
+.leader-crown{
+  order:-1;font-size:1.2rem;line-height:1;
+  text-shadow:0 0 5px gold, 0 0 8px gold, 0 0 14px rgba(255,215,0,.7);
+  animation:crownAppear .8s ease-out both;
+}
+@keyframes crownAppear{
+  from{opacity:0;transform:translateY(-10px) scale(.4)}
+  to{opacity:1;transform:none}
+}
 
-.total-head{background:var(--dark);color:var(--gold)}
-.total-cell{font-weight:700;background:var(--dark);color:var(--gold)}
+/* Eliminado: ya no puede alcanzar al líder. */
+.is-dead, .score-btn.is-dead{
+  filter:grayscale(.85) brightness(.6);
+  text-decoration:line-through;
+}
+/* El jugador en turno queda resaltado con un halo dorado. */
+.player-head.is-turn{box-shadow:0 0 0 2px var(--gold), 0 0 12px var(--glow)}
+
+.score-btn{
+  font-weight:700;margin:0;padding:8px 6px;border-radius:4px;
+  border:1px solid rgba(0,0,0,.35);
+  border-bottom:3px solid rgba(0,0,0,.45);
+  text-shadow:1px 1px 2px rgba(0,0,0,.4);
+  box-shadow:inset 0 2px 6px rgba(255,255,255,.18), 0 2px 5px var(--shadow-1);
+}
+.score-btn.is-empty{opacity:.5}
+.score-btn.is-scratched{opacity:.8;font-size:1rem}
+
+.total-head{background:linear-gradient(145deg, var(--gold), var(--gold-old));color:var(--ink);text-shadow:none}
+.total-cell{
+  font-weight:800;font-size:1rem;
+  border-top:3px solid var(--gold);
+  text-shadow:1px 1px 2px rgba(0,0,0,.5);
+}
 
 .winner-banner{
-  width:100%;padding:12px;margin-bottom:12px;border-radius:8px;
-  background:var(--gold);color:var(--ink);
-  font-weight:700;text-align:center;
+  width:100%;padding:14px;margin-bottom:12px;border-radius:10px;
+  background:linear-gradient(135deg, #ffd700, var(--gold-old), #b8860b);
+  color:#3e2723;border:1px solid #8b7500;
+  font-weight:800;text-align:center;
+  box-shadow:0 4px 15px var(--shadow-2), inset 0 2px 6px rgba(255,255,255,.45);
+}
+
+/* ---------- Festejo del ganador ---------- */
+#winnerOverlay{
+  position:fixed;inset:0;z-index:3000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;padding:20px;overflow:hidden auto;text-align:center;color:#fff;
+  background:linear-gradient(135deg,#1a2a6c,#b21f1f,#fdbb2d);
+  background-size:400% 400%;
+  animation:gradientBG 15s ease infinite;
+  opacity:0;transition:opacity .5s ease;
+}
+#winnerOverlay.is-visible{opacity:1}
+@keyframes gradientBG{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+.winner-title{
+  font-size:clamp(1.4rem,7vw,2.4rem);color:var(--gold);margin:0;
+  text-shadow:0 0 10px gold, 0 0 30px rgba(255,215,0,.6);
+  animation:pop .6s ease-out both;
+}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.winner-message{font-size:1.1rem;font-weight:700;text-shadow:1px 1px 4px rgba(0,0,0,.7)}
+
+.winner-summary{
+  width:100%;max-width:520px;padding:12px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(0,0,0,.6),rgba(30,20,10,.85));
+  border:1px solid var(--gold-old);
+  max-height:52vh;overflow:auto;
+}
+.winner-summary h3{color:var(--gold);margin:0 0 10px;text-shadow:0 0 5px gold}
+.summary-grid{display:grid;gap:2px;min-width:min-content}
+.summary-cell{
+  padding:5px 4px;font-size:.78rem;border-radius:3px;
+  display:flex;align-items:center;justify-content:center;min-height:26px;
+}
+.summary-header{background:var(--panel);color:var(--ink);font-weight:700}
+.summary-total{font-weight:800}
+.summary-cell.is-winner{border:2px solid var(--gold);font-weight:800}
+
+.confetti{
+  position:absolute;top:-20px;border-radius:20%;
+  box-shadow:0 0 10px rgba(255,255,255,.8);
+  pointer-events:none;
+}
+@keyframes confettiFall{
+  0%{transform:translateY(-20vh) rotate(0) scale(.5);opacity:0}
+  10%{opacity:1}
+  100%{transform:translateY(105vh) rotate(720deg) scale(1);opacity:0}
+}
+/* Respeta a quien pidió menos animaciones en el sistema. */
+@media (prefers-reduced-motion: reduce){
+  .confetti,#winnerOverlay,.winner-title,.leader-crown{animation:none}
+  #winnerOverlay{opacity:1}
 }
 
 /* ---------- Modal ---------- */
