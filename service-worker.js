@@ -1,15 +1,17 @@
 /* Cachea la app para que funcione sin conexión.
    Al cambiar los archivos, subir CACHE_VERSION (y el ?v= del index.html). */
-const CACHE_VERSION = 'generala-v5';
+const CACHE_VERSION = 'generala-v6';
 const ASSETS = [
   '.',
   'index.html',
-  'style.css?v=5',
-  'app.js?v=5',
-  'translations.js?v=5',
+  'style.css?v=6',
+  'app.js?v=6',
+  'translations.js?v=6',
   'manifest.json',
   'icon-192.png',
-  'icon-512.png'
+  'icon-512.png',
+  'MUSICA%20GENERALA.mp3',
+  'MUSICA%20GENERALA%202.mp3'
 ];
 
 self.addEventListener('install', event => {
@@ -33,14 +35,13 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
-  // Red primero para todo, con la copia cacheada como respaldo.
-  // Antes los estáticos se servían desde la caché primero, y eso hacía que un
-  // cambio en app.js o style.css recién se viera en la segunda visita.
   event.respondWith(
     fetch(request)
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE_VERSION).then(c => c.put(request, copy));
+        if (res.ok && res.status !== 206) {
+          const copy = res.clone();
+          caches.open(CACHE_VERSION).then(c => c.put(request, copy));
+        }
         return res;
       })
       .catch(() => caches.match(request)
