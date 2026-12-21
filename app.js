@@ -158,6 +158,7 @@
       <h1 id="welcomeLabel"></h1>
       <button class="btn-dark" id="btnStart"></button>
       <button class="btn-dark" id="btnLang"></button>
+      <button class="btn-dark btn-mute" id="btnMuteHome" type="button"></button>
     </section>
 
     <section id="lang" class="screen">
@@ -182,6 +183,7 @@
       <h2 id="turnLabel"></h2>
       <div id="winnerBanner" class="winner-banner" hidden></div>
       <div id="scoreScroll" class="score-scroll"><div id="scoreGrid" class="score-grid"></div></div>
+      <button class="btn-dark btn-mute" id="btnMuteScore" type="button"></button>
       <button class="btn-dark" id="btnScoreBack"></button>
     </section>
 
@@ -197,6 +199,7 @@
     qsa('.screen').forEach(s => s.classList.toggle('active', s.id === screen));
     if (screen === 'menu') renderPlayerRows();
     if (screen === 'score') renderScoreBoard();
+    updateMuteButtons();
   }
 
   /* ---------- Modal genérico ---------- */
@@ -335,13 +338,9 @@
     const grid = qs('#scoreGrid');
     recomputeDead();
     grid.innerHTML = '';
-    // Mismas proporciones que el anotador de la familia: la columna de
-    // categorías vale 1.2 y cada jugador 1. El min-width de .cell evita que
-    // se aplasten cuando juegan muchos, y el resto lo resuelve el scroll.
     grid.style.gridTemplateColumns = `1.2fr repeat(${state.players.length}, 1fr)`;
 
     grid.appendChild(headerCell(t('category_header'), 'corner'));
-    // 👑 al que va puntero (o a los punteros, si empatan), ignorando a los eliminados.
     const best = Math.max(0, ...alive().map(p => totalOf(p.id)));
     state.players.forEach((p, i) => {
       const cell = headerCell(playerName(p, i), 'player-head');
@@ -361,8 +360,6 @@
 
     boardCategories().forEach((cat, ridx) => {
       const label = headerCell(cat, 'cat-head');
-      // La fila de nombres ya ocupa el lugar impar: las categorías arrancan
-      // en blanco para que el plateado/blanco quede igual que en la familia.
       label.classList.add(ridx % 2 === 0 ? 'row-even' : 'row-odd');
       grid.appendChild(label);
       state.players.forEach(p => grid.appendChild(scoreCell(p, ridx)));
@@ -381,7 +378,6 @@
     renderTurnLabel();
   }
 
-  // Pinta una celda con el color del jugador y el texto que mejor contraste.
   function paint(el, player) {
     const hex = hexOf(player.color);
     el.style.background = hex;
@@ -402,7 +398,7 @@
     paint(btn, player);
     if (value === undefined) {
       btn.textContent = '·';
-      btn.classList.add('is-empty');   // el mismo color, atenuado
+      btn.classList.add('is-empty');
     } else if (value === 'X') {
       btn.textContent = '✕';
       btn.classList.add('is-scratched');
@@ -415,8 +411,6 @@
     return btn;
   }
 
-  // Hay ganador cuando los que siguen en carrera completaron su planilla,
-  // o cuando la auto-eliminación dejó a uno solo en pie.
   const gameOver = () => state.started && state.players.length >= MIN_PLAYERS &&
     (isComplete() || alive().length === 1);
 
@@ -444,10 +438,18 @@
     }
   }
 
-  /* ---------- Sonido ---------- */
-  // Un solo AudioContext para toda la sesión. Los navegadores solo dejan
-  // arrancarlo dentro de un gesto del usuario, y un click lo es.
+  /* ---------- Sonido y música alternada ---------- */
+  const MUSIC_TRACKS = [
+    encodeURI('MUSICA GENERALA.mp3'),
+    encodeURI('MUSICA GENERALA 2.mp3')
+  ];
+  const NORMAL_MUSIC_VOL = 0.35;
+  const DUCKED_MUSIC_VOL = 0.08;
+
   let audioCtx = null;
+  let bgMusic = null;
+  let trackIdx = 0;
+  let duckTimer = null;
 
   function audio() {
     try {
@@ -457,6 +459,58 @@
       if (audioCtx.state === 'suspended') audioCtx.resume();
       return audioCtx;
     } catch (e) { return null; }
+  }
+
+  function ensureMusic() {
+    if (bgMusic) return bgMusic;
+    bgMusic = new Audio(MUSIC_TRACKS[trackIdx]);
+    bgMusic.preload = 'auto';
+    bgMusic.volume = NORMAL_MUSIC_VOL;
+    bgMusic.addEventListener('ended', () => {
+      trackIdx = (trackIdx + 1) % MUSIC_TRACKS.length;
+      bgMusic.src = MUSIC_TRACKS[trackIdx];
+      if (!state.muted) bgMusic.play().catch(() => {});
+    });
+    return bgMusic;
+  }
+
+  function startMusicOnGesture() {
+    if (state.muted) return;
+    const m = ensureMusic();
+    if (m.paused) m.play().catch(() => {});
+  }
+
+  // Baja el volumen de fondo mientras suena el festejo sin cortarlo ni reiniciar la pista.
+  function duckMusicForCelebration(durationMs = 1300) {
+    if (!bgMusic || state.muted) return;
+    clearTimeout(duckTimer);
+    bgMusic.volume = DUCKED_MUSIC_VOL;
+    duckTimer = setTimeout(() => {
+      if (bgMusic && !state.muted) bgMusic.volume = NORMAL_MUSIC_VOL;
+    }, durationMs);
+  }
+
+  function updateMuteButtons() {
+    const text = state.muted ? '🔇' : '🔊';
+    qsa('.btn-mute').forEach(btn => {
+      btn.textContent = text;
+      btn.setAttribute('aria-pressed', String(state.muted));
+      btn.title = state.muted ? 'Activar sonido' : 'Silenciar sonido';
+    });
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    save();
+    updateMuteButtons();
+    if (state.muted) {
+      clearTimeout(duckTimer);
+      if (bgMusic) bgMusic.pause();
+    } else {
+      const m = ensureMusic();
+      m.volume = NORMAL_MUSIC_VOL;
+      m.play().catch(() => {});
+    }
   }
 
   function beep({ from, to, dur, type = 'sine', vol = 0.35, at = 0 }) {
@@ -474,14 +528,17 @@
     osc.start(t0); osc.stop(t0 + dur + 0.02);
   }
 
-  // Click de tecla: barrido de 800 a 150 Hz, igual que en el anotador de la familia.
   const playClick = () => beep({ from: 800, to: 150, dur: 0.15 });
-  const playVictorySound = () =>
+  const playVictorySound = () => {
+    duckMusicForCelebration(1400);
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
       beep({ from: f, to: f, dur: 0.45, type: 'triangle', vol: 0.25, at: i * 0.15 }));
+  };
 
-  // Cualquier botón de la app suena, incluidos los que se crean después.
+  // Arranca la música en el primer gesto y reproduce el click en botones.
+  document.addEventListener('pointerdown', startMusicOnGesture, { passive: true });
   document.addEventListener('click', e => {
+    startMusicOnGesture();
     if (e.target.closest('button')) playClick();
   }, true);
 
@@ -520,7 +577,6 @@
     msg.className = 'winner-message';
     msg.textContent = isTie ? t('congrats_tie') : t('congrats');
 
-    // Resumen de toda la partida, con las celdas del ganador marcadas en oro.
     const summary = document.createElement('div');
     summary.className = 'winner-summary';
     const heading = document.createElement('h3');
@@ -555,7 +611,11 @@
     const close = document.createElement('button');
     close.className = 'btn-dark';
     close.textContent = t('close');
-    close.onclick = () => overlay.remove();
+    close.onclick = () => {
+      clearTimeout(duckTimer);
+      if (bgMusic && !state.muted) bgMusic.volume = NORMAL_MUSIC_VOL;
+      overlay.remove();
+    };
 
     overlay.append(title, msg, summary, close);
     document.body.appendChild(overlay);
@@ -574,7 +634,6 @@
   /* ---------- Anotar ---------- */
   async function onScoreClick(player, catIdx) {
     const current = currentPlayer();
-    // Anotar fuera de turno se permite (para corregir), pero se avisa antes.
     if (current && player.id !== current.id) {
       const ok = await confirmBox(t('confirm_turn', {
         target: playerName(player), current: playerName(current)
@@ -583,7 +642,6 @@
     }
 
     const valid = validScores(catIdx);
-    // La aclaración armada/servida solo aporta cuando hay más de una opción.
     const options = valid.map(o => ({
       label: o.label && valid.length > 1 ? `${o.score} · ${t(o.label)}` : String(o.score),
       value: o.score
@@ -600,7 +658,6 @@
     const wasEmpty = scoreOf(player.id, catIdx) === undefined;
     setScore(player.id, catIdx, chosen === '__clear__' ? undefined : chosen);
     state.started = true;
-    // El turno solo avanza al completar una celda nueva del jugador en turno.
     if (wasEmpty && chosen !== '__clear__' && current && player.id === current.id) advanceTurn();
     save();
     renderScoreBoard();
@@ -618,6 +675,7 @@
     qs('#btnNew').textContent = t('new_game');
     qs('#btnLoad').textContent = t('load_game');
     qsa('#btnLangBack, #btnMenuBack, #btnScoreBack').forEach(b => b.textContent = t('back_to_menu'));
+    updateMuteButtons();
   }
 
   const langGrid = qs('#langGrid');
@@ -625,7 +683,6 @@
     const btn = document.createElement('button');
     btn.className = 'btn-dark';
     btn.textContent = code.toUpperCase();
-    // Cambiar idioma ya no recarga la página: se repinta en el momento.
     btn.onclick = () => {
       state.lang = code;
       save();
@@ -643,6 +700,8 @@
   qs('#btnRemove').onclick = removePlayer;
   qs('#btnMenuBack').onclick = () => goto('home');
   qs('#btnScoreBack').onclick = () => goto('menu');
+  qs('#btnMuteHome').onclick = toggleMute;
+  qs('#btnMuteScore').onclick = toggleMute;
 
   qs('#btnNew').onclick = async () => {
     if (state.started && !await confirmBox(t('confirm_new_game'))) return;
@@ -660,7 +719,6 @@
   };
 
   /* ---------- Arranque ---------- */
-  // Al girar el teléfono cambian los nombres de categoría (largos o abreviados).
   window.matchMedia('(max-width: 560px)').addEventListener('change', () => {
     if (qs('#score').classList.contains('active')) renderScoreBoard();
   });
