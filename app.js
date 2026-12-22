@@ -91,6 +91,7 @@
   const categories = () => CATEGORIES[state.lang] || CATEGORIES.es;
   // En el tablero se usan las abreviaturas cuando la pantalla es angosta.
   const narrow = () => window.matchMedia('(max-width: 560px)').matches;
+  const stackedScoreboard = () => window.matchMedia('(max-width: 900px)').matches;
   const boardCategories = () => narrow()
     ? (CATEGORIES_SHORT[state.lang] || CATEGORIES_SHORT.es)
     : categories();
@@ -256,12 +257,16 @@
   ]).then(v => v === true);
 
   /* ---------- Jugadores ---------- */
-  function renderPlayerRows() {
+  function renderPlayerRows(scrollToLast = false) {
     while (state.players.length < MIN_PLAYERS) addPlayerSilent();
     const wrap = qs('#playersWrap');
     wrap.innerHTML = '';
     state.players.forEach((p, idx) => wrap.appendChild(playerRow(p, idx)));
     save();
+    if (scrollToLast && wrap.lastElementChild) {
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      requestAnimationFrame(() => wrap.scrollTo({ top: wrap.scrollHeight, behavior }));
+    }
   }
 
   function playerRow(player, idx) {
@@ -341,7 +346,7 @@
   async function addPlayer() {
     if (state.players.length >= MAX_PLAYERS) return notify(t('max_players'));
     addPlayerSilent();
-    renderPlayerRows();
+    renderPlayerRows(true);
   }
 
   async function removePlayer() {
@@ -374,6 +379,14 @@
     const grid = qs('#scoreGrid');
     recomputeDead();
     grid.innerHTML = '';
+    if (stackedScoreboard()) {
+      grid.classList.add('mobile-score-board');
+      grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
+      renderMobileScoreBoard(grid);
+      renderTurnLabel();
+      return;
+    }
+    grid.classList.remove('mobile-score-board');
     grid.style.gridTemplateColumns = `minmax(84px, 1.2fr) repeat(${state.players.length}, minmax(88px, 1fr))`;
 
     grid.appendChild(headerCell(t('category_header'), 'corner'));
@@ -413,6 +426,57 @@
     });
 
     renderTurnLabel();
+  }
+
+  function renderMobileScoreBoard(grid) {
+    const best = Math.max(0, ...alive().map(p => totalOf(p.id)));
+    state.players.forEach((player, index) => {
+      const card = document.createElement('section');
+      card.className = 'mobile-player-card';
+      card.style.setProperty('--player-color', hexOf(player.color));
+
+      const heading = headerCell(playerName(player, index), 'mobile-player-title');
+      heading.title = playerName(player, index);
+      paint(heading, player);
+      if (player.id === state.turnId) heading.classList.add('is-turn');
+      if (dead.has(player.id)) {
+        heading.classList.add('is-dead');
+        heading.title = t('eliminated');
+      } else if (best > 0 && totalOf(player.id) === best) {
+        const crown = document.createElement('span');
+        crown.className = 'leader-crown';
+        crown.textContent = '👑';
+        heading.appendChild(crown);
+      }
+      card.appendChild(heading);
+
+      const rows = document.createElement('div');
+      rows.className = 'mobile-score-list';
+      boardCategories().forEach((category, categoryIndex) => {
+        const row = document.createElement('div');
+        row.className = 'mobile-score-row ' + (categoryIndex % 2 === 0 ? 'row-even' : 'row-odd');
+        const label = document.createElement('span');
+        label.className = 'mobile-category-label';
+        label.textContent = category;
+        row.append(label, scoreCell(player, categoryIndex));
+        rows.appendChild(row);
+      });
+
+      const totalRow = document.createElement('div');
+      totalRow.className = 'mobile-score-row mobile-total-row';
+      const totalLabel = document.createElement('span');
+      totalLabel.className = 'mobile-category-label';
+      totalLabel.textContent = t('total');
+      const total = document.createElement('div');
+      total.className = 'mobile-total-cell';
+      total.textContent = totalOf(player.id);
+      paint(total, player);
+      if (dead.has(player.id)) total.classList.add('is-dead');
+      totalRow.append(totalLabel, total);
+      rows.appendChild(totalRow);
+      card.appendChild(rows);
+      grid.appendChild(card);
+    });
   }
 
   function paint(el, player) {
@@ -756,7 +820,7 @@
   };
 
   /* ---------- Arranque ---------- */
-  window.matchMedia('(max-width: 560px)').addEventListener('change', () => {
+  window.matchMedia('(max-width: 900px)').addEventListener('change', () => {
     if (qs('#score').classList.contains('active')) renderScoreBoard();
   });
 
