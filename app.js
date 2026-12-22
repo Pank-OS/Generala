@@ -399,6 +399,7 @@
       if (dead.has(p.id)) {
         cell.classList.add('is-dead');
         cell.title = t('eliminated');
+        appendEliminationBadge(cell);
       } else if (best > 0 && totalOf(p.id) === best) {
         const crown = document.createElement('span');
         crown.className = 'leader-crown';
@@ -434,6 +435,7 @@
       const card = document.createElement('section');
       card.className = 'mobile-player-card';
       card.style.setProperty('--player-color', hexOf(player.color));
+      if (dead.has(player.id)) card.classList.add('is-eliminated');
 
       const heading = headerCell(playerName(player, index), 'mobile-player-title');
       heading.title = playerName(player, index);
@@ -442,6 +444,7 @@
       if (dead.has(player.id)) {
         heading.classList.add('is-dead');
         heading.title = t('eliminated');
+        appendEliminationBadge(heading);
       } else if (best > 0 && totalOf(player.id) === best) {
         const crown = document.createElement('span');
         crown.className = 'leader-crown';
@@ -490,6 +493,13 @@
     div.className = 'cell head ' + (cls || '');
     div.textContent = text;
     return div;
+  }
+
+  function appendEliminationBadge(container) {
+    const badge = document.createElement('span');
+    badge.className = 'elimination-badge';
+    badge.textContent = t('eliminated_badge');
+    container.appendChild(badge);
   }
 
   function scoreCell(player, catIdx) {
@@ -735,7 +745,11 @@
   /* ---------- Anotar ---------- */
   async function onScoreClick(player, catIdx) {
     const current = currentPlayer();
-    if (current && player.id !== current.id) {
+    const isEliminated = dead.has(player.id);
+    if (isEliminated) {
+      const ok = await confirmBox(t('confirm_eliminated_score', { name: playerName(player) }));
+      if (!ok) return;
+    } else if (current && player.id !== current.id) {
       const ok = await confirmBox(t('confirm_turn', {
         target: playerName(player), current: playerName(current)
       }));
@@ -757,11 +771,17 @@
     if (chosen === undefined) return;
 
     const wasEmpty = scoreOf(player.id, catIdx) === undefined;
+    const eliminatedBefore = new Set(dead);
     setScore(player.id, catIdx, chosen === '__clear__' ? undefined : chosen);
     state.started = true;
+    recomputeDead();
+    const newlyEliminated = state.players.filter(p => dead.has(p.id) && !eliminatedBefore.has(p.id));
     if (wasEmpty && chosen !== '__clear__' && current && player.id === current.id) advanceTurn();
     save();
     renderScoreBoard();
+    if (newlyEliminated.length) {
+      await notify(newlyEliminated.map(p => t('elimination_notice', { name: playerName(p) })).join(' '));
+    }
     maybeCelebrate();
   }
 
