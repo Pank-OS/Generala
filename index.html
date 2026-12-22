@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#654321">
+    <meta name="theme-color" content="#21150f">
     <meta name="description" content="Anotador de Generala offline: puntajes, turnos y ganador.">
     <title>Anotador – Generala “Pank.OS”</title>
     <!-- El ?v= se sube al cambiar los archivos: obliga al navegador a bajarlos
          de nuevo en vez de servir la copia vieja de su caché. -->
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=9">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon-192.png">
     <!-- iOS ignora el display del manifest en versiones viejas: sin estas etiquetas,
@@ -21,13 +21,13 @@
 </head>
 <body>
     <div id="app"></div>
-    <script src="translations.js?v=6"></script>
-    <script src="app.js?v=6"></script>
+    <script src="translations.js?v=9"></script>
+    <script src="app.js?v=9"></script>
     <script>
       // Registro del service worker: sin esto la app nunca funcionaba sin conexión.
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('service-worker.js?v=6').catch(() => {});
+          navigator.serviceWorker.register('service-worker.js?v=9').catch(() => {});
         });
       }
     </script>

@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'generala_state_v2';
   const MIN_PLAYERS = 2;
   const MAX_PLAYERS = 10;
+  const MAX_PLAYER_NAME_LENGTH = 16;
 
   const qs = (sel, ctx = document) => ctx.querySelector(sel);
   const qsa = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
@@ -18,10 +19,20 @@
     return { v: 2, lang: 'es', seq: 0, players: [], scores: {}, turnId: null, started: false, winnerShown: false, muted: false };
   }
 
+  function normalizePlayerName(name) {
+    return Array.from(String(name || '')).slice(0, MAX_PLAYER_NAME_LENGTH).join('');
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return Object.assign(defaultState(), JSON.parse(raw));
+      if (raw) {
+        const loaded = Object.assign(defaultState(), JSON.parse(raw));
+        loaded.players = Array.isArray(loaded.players)
+          ? loaded.players.map(player => ({ ...player, name: normalizePlayerName(player && player.name) }))
+          : [];
+        return loaded;
+      }
     } catch (e) { /* estado corrupto: se descarta y se arranca limpio */ }
     return migrateV1() || defaultState();
   }
@@ -36,7 +47,7 @@
       st.lang = localStorage.getItem('generala_lang') || 'es';
       st.players = oldPlayers.map(p => ({
         id: 'p' + (++st.seq),
-        name: p.name || '',
+        name: normalizePlayerName(p.name),
         color: p.color || 'red'
       }));
 
@@ -256,17 +267,41 @@
   function playerRow(player, idx) {
     const row = document.createElement('div');
     row.className = 'player-row';
+    row.style.setProperty('--player-color', hexOf(player.color));
 
     const chip = document.createElement('span');
     chip.className = 'color-chip';
     chip.style.background = hexOf(player.color);
 
+    const nameField = document.createElement('div');
+    nameField.className = 'player-name-field';
+
+    const nameMeta = document.createElement('div');
+    nameMeta.className = 'player-field-meta';
+
+    const playerLabel = document.createElement('span');
+    playerLabel.className = 'player-label';
+    playerLabel.textContent = t('player_default', { n: idx + 1 });
+
+    const nameCount = document.createElement('span');
+    nameCount.className = 'player-name-count';
+    nameCount.id = `player-name-count-${player.id}`;
+    nameCount.textContent = `${Array.from(player.name).length}/${MAX_PLAYER_NAME_LENGTH}`;
+
     const inp = document.createElement('input');
     inp.placeholder = t('player_name_hint');
-    inp.value = player.name;
-    inp.maxLength = 20;
+    inp.value = normalizePlayerName(player.name);
+    inp.maxLength = MAX_PLAYER_NAME_LENGTH;
     inp.setAttribute('aria-label', t('player_name_hint') + ' ' + (idx + 1));
-    inp.oninput = e => { player.name = e.target.value; save(); };
+    inp.setAttribute('aria-describedby', nameCount.id);
+    inp.oninput = e => {
+      player.name = normalizePlayerName(e.target.value);
+      e.target.value = player.name;
+      nameCount.textContent = `${Array.from(player.name).length}/${MAX_PLAYER_NAME_LENGTH}`;
+      save();
+    };
+    nameMeta.append(playerLabel, nameCount);
+    nameField.append(nameMeta, inp);
 
     // Botón que abre la paleta: se ve el color, no hay que leer un desplegable.
     const btnColor = document.createElement('button');
@@ -275,6 +310,7 @@
       btnColor.textContent = colorNames()[normalizeColor(key)];
       btnColor.style.background = hexOf(key);
       btnColor.style.color = textOn(hexOf(key));
+      row.style.setProperty('--player-color', hexOf(key));
     };
     paintBtn(player.color);
     btnColor.onclick = async () => {
@@ -288,7 +324,7 @@
       save();
     };
 
-    row.append(chip, inp, btnColor);
+    row.append(chip, nameField, btnColor);
     return row;
   }
 
@@ -338,12 +374,13 @@
     const grid = qs('#scoreGrid');
     recomputeDead();
     grid.innerHTML = '';
-    grid.style.gridTemplateColumns = `1.2fr repeat(${state.players.length}, 1fr)`;
+    grid.style.gridTemplateColumns = `minmax(84px, 1.2fr) repeat(${state.players.length}, minmax(88px, 1fr))`;
 
     grid.appendChild(headerCell(t('category_header'), 'corner'));
     const best = Math.max(0, ...alive().map(p => totalOf(p.id)));
     state.players.forEach((p, i) => {
       const cell = headerCell(playerName(p, i), 'player-head');
+      cell.title = playerName(p, i);
       paint(cell, p);
       if (p.id === state.turnId) cell.classList.add('is-turn');
       if (dead.has(p.id)) {
