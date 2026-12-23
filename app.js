@@ -170,6 +170,7 @@
       <h1 id="welcomeLabel"></h1>
       <button class="btn-dark" id="btnStart"></button>
       <button class="btn-dark" id="btnLang"></button>
+      <button class="btn-dark btn-soft" id="btnRules"></button>
       <button class="btn-dark btn-mute" id="btnMuteHome" type="button"></button>
     </section>
 
@@ -177,6 +178,35 @@
       <h2 id="langTitle"></h2>
       <div id="langGrid" class="lang-grid"></div>
       <button class="btn-dark" id="btnLangBack"></button>
+    </section>
+
+    <section id="rules" class="screen">
+      <h2 id="rulesTitle"></h2>
+      <div class="rules-content">
+        <p id="rulesLead" class="rules-lead"></p>
+        <section class="rules-section">
+          <h3 id="rulesTurnTitle"></h3>
+          <p id="rulesTurnText"></p>
+        </section>
+        <section class="rules-section">
+          <h3 id="rulesCategoriesTitle"></h3>
+          <ul class="rules-list">
+            <li id="rulesNumbers"></li>
+            <li id="rulesFigures"></li>
+            <li id="rulesGenerala"></li>
+          </ul>
+        </section>
+        <section class="rules-section">
+          <h3 id="rulesMarkTitle"></h3>
+          <p id="rulesMarkText"></p>
+        </section>
+        <section class="rules-section">
+          <h3 id="rulesEndTitle"></h3>
+          <p id="rulesEndText"></p>
+        </section>
+        <p id="rulesDiceNote" class="rules-note"></p>
+      </div>
+      <button class="btn-dark" id="btnRulesBack"></button>
     </section>
 
     <section id="menu" class="screen">
@@ -210,7 +240,10 @@
   function goto(screen) {
     qsa('.screen').forEach(s => s.classList.toggle('active', s.id === screen));
     if (screen === 'menu') renderPlayerRows();
-    if (screen === 'score') renderScoreBoard();
+    if (screen === 'score') {
+      renderScoreBoard();
+      maybeCelebrate();
+    }
     updateMuteButtons();
   }
 
@@ -364,20 +397,35 @@
 
   function advanceTurn(fromRemoved) {
     if (state.players.length === 0) { state.turnId = null; return; }
-    if (fromRemoved || !currentPlayer()) { state.turnId = state.players[0].id; return; }
+    if (fromRemoved || !currentPlayer()) {
+      recomputeDead();
+      const next = state.players.find(p => !dead.has(p.id) && !isFull(p.id))
+        || state.players.find(p => !dead.has(p.id))
+        || state.players[0];
+      state.turnId = next.id;
+      return;
+    }
     // Saltea a los eliminados y a los que ya completaron su planilla.
     let idx = state.players.findIndex(p => p.id === state.turnId);
     for (let i = 1; i <= state.players.length; i++) {
       const next = state.players[(idx + i) % state.players.length];
       if (!dead.has(next.id) && !isFull(next.id)) { state.turnId = next.id; return; }
     }
-    state.turnId = state.players[(idx + 1) % state.players.length].id;
+    const fallback = state.players.find(p => !dead.has(p.id) && !isFull(p.id))
+      || state.players.find(p => !dead.has(p.id))
+      || state.players[(idx + 1) % state.players.length];
+    state.turnId = fallback.id;
   }
 
   /* ---------- Tablero ---------- */
   function renderScoreBoard() {
     const grid = qs('#scoreGrid');
     recomputeDead();
+    const turn = currentPlayer();
+    if (!gameOver() && turn && (dead.has(turn.id) || isFull(turn.id))) {
+      advanceTurn();
+      save();
+    }
     grid.innerHTML = '';
     if (stackedScoreboard()) {
       grid.classList.add('mobile-score-board');
@@ -398,8 +446,8 @@
       if (p.id === state.turnId) cell.classList.add('is-turn');
       if (dead.has(p.id)) {
         cell.classList.add('is-dead');
-        cell.title = t('eliminated');
-        appendEliminationBadge(cell);
+        cell.title = gameOver() ? playerName(p, i) : t('eliminated');
+        if (!gameOver()) appendEliminationBadge(cell);
       } else if (best > 0 && totalOf(p.id) === best) {
         const crown = document.createElement('span');
         crown.className = 'leader-crown';
@@ -443,8 +491,8 @@
       if (player.id === state.turnId) heading.classList.add('is-turn');
       if (dead.has(player.id)) {
         heading.classList.add('is-dead');
-        heading.title = t('eliminated');
-        appendEliminationBadge(heading);
+        heading.title = gameOver() ? playerName(player, index) : t('eliminated');
+        if (!gameOver()) appendEliminationBadge(heading);
       } else if (best > 0 && totalOf(player.id) === best) {
         const crown = document.createElement('span');
         crown.className = 'leader-crown';
@@ -499,6 +547,8 @@
     const badge = document.createElement('span');
     badge.className = 'elimination-badge';
     badge.textContent = t('eliminated_badge');
+    badge.setAttribute('aria-hidden', 'true');
+    container.setAttribute('aria-label', `${container.textContent} — ${t('eliminated_badge')}`);
     container.appendChild(badge);
   }
 
@@ -774,12 +824,13 @@
     const eliminatedBefore = new Set(dead);
     setScore(player.id, catIdx, chosen === '__clear__' ? undefined : chosen);
     state.started = true;
+    const shouldAdvanceTurn = wasEmpty && chosen !== '__clear__' && current && player.id === current.id;
     recomputeDead();
     const newlyEliminated = state.players.filter(p => dead.has(p.id) && !eliminatedBefore.has(p.id));
-    if (wasEmpty && chosen !== '__clear__' && current && player.id === current.id) advanceTurn();
+    if (shouldAdvanceTurn || (current && (dead.has(current.id) || isFull(current.id)))) advanceTurn();
     save();
     renderScoreBoard();
-    if (newlyEliminated.length) {
+    if (newlyEliminated.length && !gameOver()) {
       await notify(newlyEliminated.map(p => t('elimination_notice', { name: playerName(p) })).join(' '));
     }
     maybeCelebrate();
@@ -793,9 +844,23 @@
     qs('#btnLang').textContent = t('home_lang');
     qs('#langTitle').textContent = t('choose_language');
     qs('#menuTitle').textContent = t('welcome');
+    qs('#btnRules').textContent = t('rules_button');
+    qs('#rulesTitle').textContent = t('rules_title');
+    qs('#rulesLead').textContent = t('rules_lead');
+    qs('#rulesTurnTitle').textContent = t('rules_turn_title');
+    qs('#rulesTurnText').textContent = t('rules_turn_text');
+    qs('#rulesCategoriesTitle').textContent = t('rules_categories_title');
+    qs('#rulesNumbers').textContent = t('rules_numbers');
+    qs('#rulesFigures').textContent = t('rules_figures');
+    qs('#rulesGenerala').textContent = t('rules_generala');
+    qs('#rulesMarkTitle').textContent = t('rules_mark_title');
+    qs('#rulesMarkText').textContent = t('rules_mark_text');
+    qs('#rulesEndTitle').textContent = t('rules_end_title');
+    qs('#rulesEndText').textContent = t('rules_end_text');
+    qs('#rulesDiceNote').textContent = t('rules_dice_note');
     qs('#btnNew').textContent = t('new_game');
     qs('#btnLoad').textContent = t('load_game');
-    qsa('#btnLangBack, #btnMenuBack, #btnScoreBack').forEach(b => b.textContent = t('back_to_menu'));
+    qsa('#btnLangBack, #btnRulesBack, #btnMenuBack, #btnScoreBack').forEach(b => b.textContent = t('back_to_menu'));
     updateMuteButtons();
   }
 
@@ -816,7 +881,9 @@
   /* ---------- Eventos ---------- */
   qs('#btnStart').onclick = () => goto('menu');
   qs('#btnLang').onclick = () => goto('lang');
+  qs('#btnRules').onclick = () => goto('rules');
   qs('#btnLangBack').onclick = () => goto('home');
+  qs('#btnRulesBack').onclick = () => goto('home');
   qs('#btnAdd').onclick = addPlayer;
   qs('#btnRemove').onclick = removePlayer;
   qs('#btnMenuBack').onclick = () => goto('home');
